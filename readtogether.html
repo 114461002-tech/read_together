@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ReadTogether</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #24302b;
+      --muted: #51625a;
+      --paper: #fffefa;
+      --canvas: #f2f2e9;
+      --line: #dce1d7;
+      --green: #295941;
+      --tint: #e8efe5;
+      --blank: #eef0ea;
+      --focus: #85522b;
+      --serif: Georgia, 'Times New Roman', serif;
+      font-family: system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--canvas);
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    button, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+    .shell {
+      width: min(100%, 560px);
+      margin: 0 auto;
+      padding: 28px 24px 48px;
+    }
+
+    .masthead { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+    .wordmark { font: 700 23px var(--serif); color: var(--green); }
+    .book-mark { display: flex; gap: 3px; }
+    .book-mark::before, .book-mark::after {
+      content: '';
+      display: block;
+      width: 10px;
+      height: 15px;
+      border: 1.5px solid var(--green);
+    }
+    .book-mark::before { border-radius: 3px 5px 1px 3px; }
+    .book-mark::after { border-radius: 5px 3px 3px 1px; }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      padding: 4px;
+      margin-bottom: 18px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--blank);
+    }
+
+    .tab {
+      flex: 1;
+      min-height: 44px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 650;
+    }
+
+    .tab[aria-selected="true"] {
+      border-color: var(--line);
+      background: var(--paper);
+      color: var(--green);
+      box-shadow: 0 1px 2px #24302b12;
+    }
+
+    .panel {
+      padding: 24px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--paper);
+      box-shadow: 0 5px 18px #24302b08;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+    h1 { font: 500 clamp(30px, 7vw, 41px)/1.08 var(--serif); letter-spacing: -.025em; }
+    h2 { font: 600 23px/1.2 var(--serif); }
+    h3 { font-size: 1rem; }
+    .chapter { margin-top: 8px; color: var(--green); font-weight: 650; }
+    .progress-row { display: flex; align-items: flex-end; gap: 16px; margin-top: 19px; }
+    .progress-group { flex: 1; min-width: 0; }
+    #page-label { font-size: .875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    #days-left { white-space: nowrap; font-size: .875rem; color: var(--green); font-weight: 650; }
+
+    progress {
+      display: block;
+      width: 100%;
+      height: 7px;
+      margin-top: 7px;
+      border: 0;
+      overflow: hidden;
+      border-radius: 8px;
+      appearance: none;
+      background: var(--blank);
+      accent-color: var(--green);
+    }
+    progress::-webkit-progress-bar { background: var(--blank); border-radius: 8px; }
+    progress::-webkit-progress-value { background: var(--green); border-radius: 8px; }
+    progress::-moz-progress-bar { background: var(--green); border-radius: 8px; }
+
+    .page-placeholder {
+      min-height: 128px;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: 12px;
+      margin: 20px 0 12px;
+      border: 1px solid #e1e4df;
+      border-radius: 10px;
+      background: #f1f2ef;
+      color: var(--muted);
+      font: .95rem var(--serif);
+    }
+
+    .page-lines {
+      width: 44px;
+      height: 20px;
+      border-top: 2px solid #bbc4bc;
+      border-bottom: 2px solid #bbc4bc;
+      position: relative;
+    }
+    .page-lines::after {
+      content: '';
+      position: absolute;
+      top: 7px;
+      left: 3px;
+      right: 3px;
+      border-top: 2px solid #bbc4bc;
+    }
+
+    .note-button {
+      width: 100%;
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border: 1px solid #c6d8c9;
+      border-radius: 9px;
+      text-align: left;
+      color: var(--green);
+      background: var(--tint);
+      font-weight: 650;
+    }
+    .note-button:hover { background: #dce9dc; }
+    .note-symbol { flex: none; font-size: 1.15em; }
+    .note-body {
+      padding: 5px 14px 13px;
+      margin-top: -4px;
+      border: 1px solid #c6d8c9;
+      border-top: 0;
+      border-radius: 0 0 9px 9px;
+      background: var(--tint);
+    }
+    .note-body li + li { margin-top: 12px; }
+    .note-body ul, .posted-list { list-style: none; padding: 0; margin: 0; }
+    .note-author { font-weight: 650; font-size: .82rem; color: var(--muted); }
+    .note-text { margin-top: 4px; line-height: 1.45; overflow-wrap: anywhere; }
+
+    .page-actions { display: flex; gap: 10px; margin-top: 12px; }
+    .page-actions > * { flex: 1; }
+    .action {
+      min-height: 46px;
+      padding: 9px 14px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--paper);
+      color: var(--green);
+      font-weight: 650;
+    }
+    .action:hover:not(:disabled) { background: var(--tint); }
+    .primary { border-color: var(--green); background: var(--green); color: white; }
+    .primary:hover:not(:disabled) { background: #214933; }
+    .action:disabled { background: var(--blank); border-color: var(--line); color: #58645c; }
+    #finished, #since-note { margin-top: 12px; color: var(--green); font-weight: 650; font-size: .875rem; }
+
+    .log { margin-top: 14px; }
+    .log-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .date-range { color: var(--muted); font-size: .875rem; white-space: nowrap; }
+    .heatmap {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+      list-style: none;
+      padding: 0;
+      margin: 14px 0 8px;
+    }
+    .day {
+      display: grid;
+      min-height: 31px;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--blank);
+      color: var(--muted);
+      font-size: .8rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .day[data-logged="true"] { border-color: var(--green); background: var(--green); color: white; }
+    .log-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    #today-count { font-size: .875rem; font-weight: 650; }
+    .remove {
+      min-height: 44px;
+      border: 0;
+      padding: 0 1px;
+      background: transparent;
+      color: var(--green);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      font-size: .875rem;
+    }
+    .remove:disabled { color: var(--muted); text-decoration: none; }
+
+    .friend-form { display: grid; gap: 16px; margin-top: 20px; }
+    .field { display: grid; gap: 7px; }
+    .field > label { font-weight: 650; }
+    select, textarea {
+      width: 100%;
+      min-height: 45px;
+      border: 1px solid #aab7ac;
+      border-radius: 8px;
+      padding: 9px 11px;
+      background: var(--paper);
+      color: var(--ink);
+    }
+    textarea { min-height: 84px; resize: vertical; }
+    #character-count { justify-self: end; color: var(--muted); font-size: .85rem; }
+    #character-count[data-over="true"] { color: #973928; font-weight: 650; }
+    .confirmation { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+    .confirmation input { width: 19px; height: 19px; margin: 0; flex: none; accent-color: var(--green); }
+    .posted-notes { margin-top: 22px; }
+    .posted-group { padding-top: 14px; margin-top: 14px; border-top: 1px solid var(--line); }
+    .posted-list li { margin-top: 10px; }
+
+    @media (max-width: 430px) {
+      .shell { padding: 18px 14px 30px; }
+      .masthead, .tabs { margin-bottom: 13px; }
+      .panel { padding: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <span class="book-mark" aria-hidden="true"></span>
+      <span class="wordmark">ReadTogether</span>
+    </header>
+
+    <div class="tabs" role="tablist" aria-label="Reading mode">
+      <button id="reader-tab" class="tab" type="button" role="tab" aria-selected="true"
+        aria-controls="reader">Reader</button>
+      <button id="friend-tab" class="tab" type="button" role="tab" aria-selected="false"
+        aria-controls="friend" tabindex="-1">Friend</button>
+    </div>
+
+    <section id="reader" role="tabpanel" aria-labelledby="reader-tab">
+      <section class="panel" aria-labelledby="book-title">
+        <h1 id="book-title">The Lantern Ferry</h1>
+        <p id="chapter-label" class="chapter"></p>
+        <div class="progress-row">
+          <div class="progress-group">
+            <p id="page-label" aria-live="polite"></p>
+            <progress id="progress" max="100" aria-label="Book progress"></progress>
+          </div>
+          <p id="days-left"></p>
+        </div>
+
+        <div class="page-placeholder">
+          <span class="page-lines" aria-hidden="true"></span>
+          <span>Page text placeholder</span>
+        </div>
+
+        <div id="note-card" hidden>
+          <button id="note-toggle" class="note-button" type="button" aria-controls="note-body"
+            aria-expanded="false">
+            <span id="note-label"></span>
+            <span id="note-symbol" class="note-symbol" aria-hidden="true">+</span>
+          </button>
+          <div id="note-body" class="note-body" hidden></div>
+        </div>
+
+        <div class="page-actions">
+          <button id="back" class="action" type="button">Back</button>
+          <button id="next" class="action primary" type="button">Next page</button>
+        </div>
+        <p id="finished" hidden>Finished</p>
+        <p id="since-note" aria-live="polite" hidden></p>
+      </section>
+
+      <section class="panel log" aria-labelledby="log-heading">
+        <div class="log-heading">
+          <h2 id="log-heading">Reading log</h2>
+          <p id="date-range" class="date-range"></p>
+        </div>
+        <ol id="heatmap" class="heatmap" aria-label="Reading heatmap"></ol>
+        <div class="log-footer">
+          <p id="today-count" aria-live="polite"></p>
+          <button id="remove-log" class="remove" type="button">Remove today's log</button>
+        </div>
+      </section>
+    </section>
+
+    <section id="friend" role="tabpanel" aria-labelledby="friend-tab" hidden>
+      <div class="panel">
+        <h1>Leave a note</h1>
+        <form id="friend-form" class="friend-form">
+          <div class="field">
+            <label for="chapter-picker">Chapter</label>
+            <select id="chapter-picker"></select>
+          </div>
+          <div class="field">
+            <label for="draft">Note</label>
+            <textarea id="draft" rows="2" aria-describedby="character-count"></textarea>
+            <output id="character-count" for="draft">0/140</output>
+          </div>
+          <label class="confirmation">
+            <input id="confirm" type="checkbox">
+            <span>This note does not reveal what happens</span>
+          </label>
+          <button id="post" class="action primary" type="submit" disabled>Post</button>
+        </form>
+        <section id="posted-notes" class="posted-notes" aria-labelledby="posted-heading" hidden>
+          <h2 id="posted-heading">Your notes</h2>
+          <div id="posted-chapters" aria-live="polite"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    'use strict';
+
+    const chapters = [
+      { number: 1, start: 1, end: 24 },
+      { number: 2, start: 25, end: 48 },
+      { number: 3, start: 49, end: 72 },
+      { number: 4, start: 73, end: 95 },
+      { number: 5, start: 96, end: 120, note: {
+        author: 'Friend A', text: 'Stick with it. Chapter 8 is where it turns, worth it.', spoiler: false
+      } },
+      { number: 6, start: 121, end: 145, note: {
+        author: 'Friend B', text: 'I nearly quit here too. Keep going.', spoiler: false
+      } },
+      { number: 7, start: 146, end: 168, note: {
+        author: 'Friend A', text: 'One more. The next chapter changes everything.', spoiler: false
+      } },
+      { number: 8, start: 169, end: 192, note: {
+        author: 'Friend B', text: 'The ferryman is her father all along.', spoiler: true
+      } },
+      { number: 9, start: 193, end: 216, note: {
+        author: 'Friend C', text: 'Read this one in one go if you can.', spoiler: false
+      } },
+      { number: 10, start: 217, end: 240 }
+    ];
+
+    const loanStart = '2026-11-10';
+    const loanDue = '2026-11-24';
+    const today = '2026-11-17';
+    const readerStartPage = 101;
+    const friendPage = 200;
+    const historicalLog = new Map([
+      ['2026-11-10', 18],
+      ['2026-11-11', 22],
+      ['2026-11-13', 25],
+      ['2026-11-14', 12],
+      ['2026-11-16', 23]
+    ]);
+
+    const dayInMs = 24 * 60 * 60 * 1000;
+    const pageLimit = chapters.at(-1).end;
+    const noteLimit = 140;
+    const friendAuthor = 'Friend (you)';
+    const postableChapters = chapters.filter(chapter => chapter.end <= friendPage);
+    const postedNotes = new Map();
+    const seenPages = new Set([readerStartPage]);
+    let loggedPages = 0;
+    let page = readerStartPage;
+    let shownCard = null;
+    let noteSession = null;
+
+    const get = id => document.getElementById(id);
+    const back = get('back');
+    const next = get('next');
+    const progress = get('progress');
+    const noteCard = get('note-card');
+    const noteToggle = get('note-toggle');
+    const noteBody = get('note-body');
+    const sinceNote = get('since-note');
+    const heatmap = get('heatmap');
+    const removeLog = get('remove-log');
+    const chapterPicker = get('chapter-picker');
+    const draft = get('draft');
+    const confirm = get('confirm');
+    const post = get('post');
+    const characterCount = get('character-count');
+    const daysLeft = (Date.parse(loanDue) - Date.parse(today)) / dayInMs;
+
+    get('days-left').textContent = daysLeft + ' days left';
+    const lastLoanDay = new Date(Date.parse(loanDue) - dayInMs);
+    const month = new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' });
+    get('date-range').textContent = new Date(loanStart).getUTCDate() + '–' +
+      lastLoanDay.getUTCDate() + ' ' + month.format(lastLoanDay);
+
+    let todayCell;
+    for (let time = Date.parse(loanStart); time < Date.parse(loanDue); time += dayInMs) {
+      const date = new Date(time);
+      const dateKey = date.toISOString().slice(0, 10);
+      const count = historicalLog.get(dateKey) ?? 0;
+      const cell = document.createElement('li');
+      cell.className = 'day';
+      cell.dataset.date = dateKey;
+      cell.textContent = date.getUTCDate();
+      describeDay(cell, count);
+      if (dateKey === today) todayCell = cell;
+      heatmap.append(cell);
+    }
+
+    function pageCount(count) {
+      return count + (count === 1 ? ' page' : ' pages');
+    }
+
+    function describeDay(cell, count) {
+      const date = new Date(cell.dataset.date);
+      const label = date.getUTCDate() + ' ' + month.format(date) + ', ' + pageCount(count);
+      cell.dataset.logged = String(count > 0);
+      cell.setAttribute('aria-label', label);
+      cell.title = label;
+    }
+
+    function renderLog() {
+      describeDay(todayCell, loggedPages);
+      get('today-count').textContent = 'Today: ' + pageCount(loggedPages);
+      removeLog.disabled = loggedPages === 0;
+    }
+
+    function currentChapter() {
+      return chapters.find(chapter => page >= chapter.start && page <= chapter.end);
+    }
+
+    function eligibleNotes(chapter) {
+      if (chapter.end > page) return [];
+      const sample = chapter.note && !chapter.note.spoiler ? [chapter.note] : [];
+      return sample.concat(postedNotes.get(chapter.number) ?? []);
+    }
+
+    function buildNoteItems(notes, className) {
+      const list = document.createElement('ul');
+      list.className = className;
+      for (const note of notes) {
+        const item = document.createElement('li');
+        const author = document.createElement('p');
+        author.className = 'note-author';
+        author.textContent = 'by ' + note.author;
+        const body = document.createElement('p');
+        body.className = 'note-text';
+        body.textContent = note.text;
+        item.append(author, body);
+        list.append(item);
+      }
+      return list;
+    }
+
+    function renderCard(chapter) {
+      const notes = shownCard?.page === page ? eligibleNotes(chapter) : [];
+      const expanded = notes.length > 0 && shownCard.expanded;
+      noteCard.hidden = notes.length === 0;
+      noteToggle.setAttribute('aria-expanded', String(expanded));
+      noteBody.hidden = !expanded;
+      noteBody.replaceChildren();
+
+      if (notes.length === 0) {
+        get('note-label').textContent = '';
+        return;
+      }
+      const title = notes.length === 1
+        ? notes[0].author + ' left a note on Chapter ' + chapter.number
+        : notes.length + ' notes';
+      get('note-label').textContent = title + (expanded ? ' - tap to close' : ' - tap to open');
+      get('note-symbol').textContent = expanded ? '−' : '+';
+
+      // Note text enters the Reader DOM only after the page gate and a tap.
+      if (expanded) noteBody.append(buildNoteItems(notes, 'reader-notes'));
+    }
+
+    function renderReader() {
+      const chapter = currentChapter();
+      get('chapter-label').textContent = 'Chapter ' + chapter.number;
+      get('page-label').textContent = 'Page ' + page + ' of ' + pageLimit;
+      const percent = Math.round(100 * page / pageLimit);
+      progress.value = percent;
+      progress.title = percent + '%';
+      progress.setAttribute('aria-valuetext', percent + '%');
+      back.disabled = page === 1;
+      next.disabled = page === pageLimit;
+      get('finished').hidden = page !== pageLimit;
+      renderCard(chapter);
+      sinceNote.hidden = !noteSession || page < noteSession.start;
+      sinceNote.textContent = sinceNote.hidden ? '' : 'Pages since note: ' + noteSession.pages;
+    }
+
+    next.addEventListener('click', () => {
+      if (page === pageLimit) return;
+      const chapter = currentChapter();
+      if (!shownCard && page === chapter.end && eligibleNotes(chapter).length > 0) {
+        shownCard = { page, expanded: false };
+        renderReader();
+        return;
+      }
+
+      shownCard = null;
+      page += 1;
+      if (!seenPages.has(page)) {
+        seenPages.add(page);
+        loggedPages += 1;
+        renderLog();
+      }
+      if (noteSession) noteSession.pages = Math.max(noteSession.pages, page - noteSession.start);
+      renderReader();
+    });
+
+    back.addEventListener('click', () => {
+      if (page === 1) return;
+      page -= 1;
+      seenPages.add(page);
+      shownCard = null;
+      renderReader();
+    });
+
+    noteToggle.addEventListener('click', () => {
+      if (noteCard.hidden || !shownCard || shownCard.page !== page) return;
+      shownCard.expanded = !shownCard.expanded;
+      if (shownCard.expanded) noteSession = { start: page, pages: 0 };
+      renderReader();
+    });
+
+    removeLog.addEventListener('click', () => {
+      loggedPages = 0;
+      renderLog();
+    });
+
+    for (const chapter of postableChapters) {
+      chapterPicker.add(new Option('Chapter ' + chapter.number, chapter.number));
+    }
+
+    function updateForm() {
+      const count = Array.from(draft.value).length;
+      const overLimit = count > noteLimit;
+      characterCount.textContent = count + '/' + noteLimit;
+      characterCount.dataset.over = String(overLimit);
+      const chapter = postableChapters.find(item => item.number === Number(chapterPicker.value));
+      post.disabled = !chapter || !draft.value.trim() || overLimit || !confirm.checked;
+      return chapter;
+    }
+
+    function renderPostedNotes() {
+      const postedChapters = get('posted-chapters');
+      postedChapters.replaceChildren();
+      for (const chapter of postableChapters) {
+        const notes = postedNotes.get(chapter.number);
+        if (!notes) continue;
+        const group = document.createElement('section');
+        group.className = 'posted-group';
+        const heading = document.createElement('h3');
+        heading.textContent = 'Chapter ' + chapter.number;
+        group.append(heading, buildNoteItems(notes, 'posted-list'));
+        postedChapters.append(group);
+      }
+      get('posted-notes').hidden = postedNotes.size === 0;
+    }
+
+    for (const [control, event] of [[draft, 'input'], [confirm, 'change'], [chapterPicker, 'change']]) {
+      control.addEventListener(event, updateForm);
+    }
+
+    get('friend-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const chapter = updateForm();
+      if (post.disabled) return;
+      const notes = postedNotes.get(chapter.number) ?? [];
+      notes.push({ author: friendAuthor, text: draft.value.replace(/\n/g, ' ').trim() });
+      postedNotes.set(chapter.number, notes);
+      draft.value = '';
+      confirm.checked = false;
+      updateForm();
+      renderPostedNotes();
+
+      // A new post never inherits an already-open Reader card.
+      if (chapter.end === page) {
+        shownCard = null;
+        renderReader();
+      }
+    });
+
+    const tabs = [get('reader-tab'), get('friend-tab')];
+    function selectTab(tab) {
+      for (const item of tabs) {
+        const active = item === tab;
+        item.setAttribute('aria-selected', String(active));
+        item.tabIndex = active ? 0 : -1;
+        get(item.getAttribute('aria-controls')).hidden = !active;
+      }
+    }
+
+    for (const tab of tabs) {
+      tab.addEventListener('click', () => selectTab(tab));
+      tab.addEventListener('keydown', event => {
+        const destinations = {
+          ArrowLeft: tabs.find(item => item !== tab),
+          ArrowRight: tabs.find(item => item !== tab),
+          Home: tabs[0],
+          End: tabs[1]
+        };
+        const destination = destinations[event.key];
+        if (!destination) return;
+        event.preventDefault();
+        selectTab(destination);
+        destination.focus();
+      });
+    }
+
+    updateForm();
+    renderReader();
+    renderLog();
+  </script>
+</body>
+</html>
